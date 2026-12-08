@@ -1,0 +1,66 @@
+# Supabase Configuration
+# Run `supabase init` first, then configure this file
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage", "graphql_public"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 16
+shadow_port = 54320
+
+[studio]
+enabled = true
+port = 54323
+api_url = "http://localhost:54321"
+
+[inbucket]
+enabled = true
+port = 54324
+smtp_port = 54325
+pop3_port = 54326
+
+[edge_functions]
+enabled = true
+port = 54327
+import_map = "/supabase/functions/import_map.json"
+no_verify_jwt = false
+
+[storage]
+enabled = true
+port = 54328
+file_size_limit = "50MiB"
+
+[auth]
+enabled = true
+port = 54329
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/**", "https://paypilot.app/**"]
+jwt_expiry = 3600
+enable_signup = true
+enable_confirmations = false
+
+# External auth providers (configured via Clerk webhook)
+external_email_enabled = false
+external_phone_enabled = false
+
+[auth.providers]
+# Clerk handles auth, these are disabled
+github = { enabled = false }
+google = { enabled = false }
+microsoft = { enabled = false }
+
+[realtime]
+enabled = true
+port = 54330
+ip_version = "ipv4"
+
+[logs]
+enabled = true
+level = "info"
+
+[functions]
+enabled = true

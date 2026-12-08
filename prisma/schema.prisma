@@ -1,0 +1,511 @@
+// PayPilot Database Schema
+// SQLite for development, PostgreSQL for production
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// USER & ORGANIZATION
+// ============================================
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  firstName     String
+  lastName      String
+  avatarUrl     String?
+  emailVerified Boolean   @default(false)
+  emailVerifyToken String?
+  emailVerifyExpires DateTime?
+  resetToken    String?
+  resetTokenExpires DateTime?
+  twoFactorEnabled Boolean @default(false)
+  twoFactorSecret String?
+  lastLoginAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  memberships   Membership[]
+  activityLogs  ActivityLog[]
+  notifications NotificationPreference?
+
+  @@index([email])
+}
+
+model Organization {
+  id              String    @id @default(cuid())
+  name            String
+  slug            String    @unique
+  logoUrl         String?
+  country         String    @default("US")
+  currency        String    @default("USD")
+  timezone        String    @default("UTC")
+  businessType    BusinessType @default(FREELANCER)
+  reminderTone    ReminderTone @default(PROFESSIONAL)
+  emailSenderName String?
+  emailSenderAddress String?
+  defaultPaymentTerms Int @default(30)
+  stripeCustomerId String?
+  subscriptionId  String?
+  subscriptionStatus SubscriptionStatus @default(TRIAL)
+  subscriptionTier SubscriptionTier @default(STARTER)
+  trialEndsAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  memberships     Membership[]
+  clients         Client[]
+  invoices        Invoice[]
+  reminderRules   ReminderRule[]
+  emailLogs       EmailLog[]
+  aiMessages      AIGeneratedMessage[]
+  payments        Payment[]
+  activityLogs    ActivityLog[]
+
+  @@index([slug])
+  @@index([stripeCustomerId])
+}
+
+enum BusinessType {
+  FREELANCER
+  AGENCY
+  CONSULTANT
+  SMALL_BUSINESS
+  OTHER
+}
+
+enum ReminderTone {
+  FRIENDLY
+  PROFESSIONAL
+  FIRM
+  FINAL_NOTICE
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+}
+
+enum SubscriptionTier {
+  STARTER
+  PROFESSIONAL
+  BUSINESS
+}
+
+model Membership {
+  id             String       @id @default(cuid())
+  userId         String
+  organizationId String
+  role           MembershipRole @default(OWNER)
+  invitedBy      String?
+  invitedAt      DateTime     @default(now())
+  acceptedAt     DateTime?
+  createdAt      DateTime     @default(now())
+
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([userId])
+  @@index([organizationId])
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+// ============================================
+// CLIENTS
+// ============================================
+
+model Client {
+  id             String    @id @default(cuid())
+  organizationId String
+  name           String
+  company        String?
+  email          String
+  phone          String?
+  billingAddress Json?
+  currency       String    @default("USD")
+  notes          String?
+  archived       Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invoices       Invoice[]
+  payments       Payment[]
+
+  @@index([organizationId])
+  @@index([email])
+  @@index([archived])
+}
+
+// ============================================
+// INVOICES
+// ============================================
+
+model Invoice {
+  id             String         @id @default(cuid())
+  organizationId String
+  clientId       String
+  invoiceNumber  String
+  status         InvoiceStatus  @default(DRAFT)
+  issueDate      DateTime
+  dueDate        DateTime
+  amount         Decimal        @db.Decimal(12, 2)
+  currency       String         @default("USD")
+  notes          String?
+  paymentTerms   Int            @default(30)
+  pdfUrl         String?
+  pdfFileName    String?
+  pdfFileSize    Int?
+  sentAt         DateTime?
+  paidAt         DateTime?
+  cancelledAt    DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client         Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  items          InvoiceItem[]
+  payments       Payment[]
+  reminderJobs   ReminderJob[]
+  aiMessages     AIGeneratedMessage[]
+
+  @@unique([organizationId, invoiceNumber])
+  @@index([organizationId])
+  @@index([clientId])
+  @@index([status])
+  @@index([dueDate])
+  @@index([sentAt])
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PENDING
+  OVERDUE
+  PARTIALLY_PAID
+  PAID
+  CANCELLED
+}
+
+model InvoiceItem {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  description String
+  quantity    Decimal  @default(1) @db.Decimal(10, 2)
+  unitPrice   Decimal  @db.Decimal(12, 2)
+  amount      Decimal  @db.Decimal(12, 2)
+  sortOrder   Int      @default(0)
+
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+}
+
+// ============================================
+// PAYMENTS
+// ============================================
+
+model Payment {
+  id              String         @id @default(cuid())
+  organizationId  String
+  invoiceId       String?
+  clientId        String?
+  amount          Decimal        @db.Decimal(12, 2)
+  currency        String         @default("USD")
+  method          PaymentMethod
+  status          PaymentStatus  @default(COMPLETED)
+  reference       String?
+  stripePaymentIntentId String?
+  stripeSessionId String?
+  notes           String?
+  receivedAt      DateTime       @default(now())
+  createdAt       DateTime       @default(now())
+
+  organization    Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invoice         Invoice?       @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  client          Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([invoiceId])
+  @@index([clientId])
+  @@index([stripePaymentIntentId])
+  @@index([receivedAt])
+}
+
+enum PaymentMethod {
+  STRIPE
+  BANK_TRANSFER
+  CASH
+  CHECK
+  WIRE
+  OTHER
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+  DISPUTED
+}
+
+// ============================================
+// REMINDER SYSTEM
+// ============================================
+
+model ReminderRule {
+  id             String        @id @default(cuid())
+  organizationId String
+  name           String
+  triggerType    TriggerType
+  triggerValue   Int           // days before/after due date
+  tone           ReminderTone
+  template       String        // email template with placeholders
+  isActive       Boolean       @default(true)
+  sendTime       String        @default("09:00") // HH:mm in org timezone
+  businessDaysOnly Boolean    @default(true)
+  maxRetries     Int           @default(3)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  jobs           ReminderJob[]
+
+  @@index([organizationId])
+  @@index([isActive])
+}
+
+enum TriggerType {
+  BEFORE_DUE
+  ON_DUE
+  AFTER_DUE
+}
+
+model ReminderJob {
+  id              String          @id @default(cuid())
+  organizationId  String
+  invoiceId       String
+  ruleId          String
+  scheduledFor    DateTime
+  status          ReminderJobStatus @default(PENDING)
+  attempts        Int             @default(0)
+  lastAttemptAt   DateTime?
+  sentAt          DateTime?
+  error           String?
+  idempotencyKey  String          @unique
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invoice         Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  rule            ReminderRule    @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([invoiceId])
+  @@index([status])
+  @@index([scheduledFor])
+  @@index([idempotencyKey])
+}
+
+enum ReminderJobStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  SKIPPED
+  CANCELLED
+}
+
+// ============================================
+// EMAIL LOGS
+// ============================================
+
+model EmailLog {
+  id              String       @id @default(cuid())
+  organizationId  String
+  invoiceId       String?
+  clientId        String?
+  to              String
+  subject         String
+  body            String
+  template        String?
+  status          EmailStatus  @default(QUEUED)
+  provider        String       @default("RESEND")
+  providerId      String?
+  error           String?
+  sentAt          DateTime?
+  deliveredAt     DateTime?
+  openedAt        DateTime?
+  clickedAt       DateTime?
+  bouncedAt       DateTime?
+  complainedAt    DateTime?
+  unsubscribedAt  DateTime?
+  createdAt       DateTime     @default(now())
+
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([invoiceId])
+  @@index([clientId])
+  @@index([status])
+  @@index([providerId])
+}
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  OPENED
+  CLICKED
+  BOUNCED
+  COMPLAINED
+  UNSUBSCRIBED
+  FAILED
+}
+
+// ============================================
+// AI GENERATED MESSAGES
+// ============================================
+
+model AIGeneratedMessage {
+  id              String         @id @default(cuid())
+  organizationId  String
+  invoiceId       String?
+  clientId        String?
+  type            AIMessageType
+  prompt          String
+  generatedText   String
+  editedText      String?
+  tone            ReminderTone
+  status          AIMessageStatus @default(GENERATED)
+  tokensUsed      Int?
+  model           String?
+  createdAt       DateTime       @default(now())
+  sentAt          DateTime?
+
+  organization    Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invoice         Invoice?       @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  client          Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([invoiceId])
+  @@index([type])
+  @@index([status])
+}
+
+enum AIMessageType {
+  REMINDER
+  REPLY_SUGGESTION
+  FOLLOW_UP
+  CUSTOM
+}
+
+enum AIMessageStatus {
+  GENERATED
+  EDITED
+  APPROVED
+  SENT
+  REJECTED
+}
+
+// ============================================
+// SUBSCRIPTIONS & BILLING
+// ============================================
+
+model Subscription {
+  id                   String            @id @default(cuid())
+  organizationId       String            @unique
+  stripeSubscriptionId String            @unique
+  stripeCustomerId     String
+  status               SubscriptionStatus
+  tier                 SubscriptionTier
+  currentPeriodStart   DateTime
+  currentPeriodEnd     DateTime
+  cancelAtPeriodEnd    Boolean           @default(false)
+  cancelledAt          DateTime?
+  trialStart           DateTime?
+  trialEnd             DateTime?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  organization         Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([stripeSubscriptionId])
+  @@index([stripeCustomerId])
+}
+
+// ============================================
+// ACTIVITY & NOTIFICATIONS
+// ============================================
+
+model ActivityLog {
+  id             String    @id @default(cuid())
+  organizationId String
+  userId         String?
+  action         String
+  entityType     String
+  entityId       String?
+  metadata       Json?
+  ipAddress      String?
+  userAgent      String?
+  createdAt      DateTime  @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model NotificationPreference {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  emailReminders  Boolean  @default(true)
+  emailPayments   Boolean  @default(true)
+  emailWeeklyDigest Boolean @default(true)
+  emailMarketing  Boolean  @default(false)
+  inAppReminders  Boolean  @default(true)
+  inAppPayments   Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ============================================
+// WEBHOOK EVENTS (for idempotency)
+// ============================================
+
+model WebhookEvent {
+  id              String   @id @default(cuid())
+  provider        String   // stripe, resend, etc.
+  eventType       String
+  eventId         String   @unique
+  payload         Json
+  processed       Boolean  @default(false)
+  processedAt     DateTime?
+  error           String?
+  createdAt       DateTime @default(now())
+
+  @@index([provider, eventType])
+  @@index([processed])
+}
