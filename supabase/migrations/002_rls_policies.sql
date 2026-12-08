@@ -1,4 +1,4 @@
--- Enable RLS on all tables
+-- Enable RLS on all tables (idempotent)
 ALTER TABLE organizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE memberships ENABLE ROW LEVEL SECURITY;
@@ -12,6 +12,7 @@ ALTER TABLE ai_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE activity_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notification_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE subscription_usage ENABLE ROW LEVEL SECURITY;
+ALTER TABLE email_logs ENABLE ROW LEVEL SECURITY;
 
 -- Helper function to get current user's organization from JWT
 CREATE OR REPLACE FUNCTION current_org_id()
@@ -22,6 +23,42 @@ EXCEPTION WHEN OTHERS THEN
     RETURN NULL;
 END;
 $$ LANGUAGE plpgsql STABLE;
+
+-- Drop existing policies first (idempotent)
+DROP POLICY IF EXISTS "Users can view their organization" ON organizations;
+DROP POLICY IF EXISTS "Admins can update organization" ON organizations;
+DROP POLICY IF EXISTS "Users can view org users" ON users;
+DROP POLICY IF EXISTS "Users can update themselves" ON users;
+DROP POLICY IF EXISTS "Users can view org memberships" ON memberships;
+DROP POLICY IF EXISTS "Admins can manage memberships" ON memberships;
+DROP POLICY IF EXISTS "Org members can view clients" ON clients;
+DROP POLICY IF EXISTS "Org members can create clients" ON clients;
+DROP POLICY IF EXISTS "Org members can update clients" ON clients;
+DROP POLICY IF EXISTS "Admins can delete clients" ON clients;
+DROP POLICY IF EXISTS "Org members can view invoices" ON invoices;
+DROP POLICY IF EXISTS "Org members can create invoices" ON invoices;
+DROP POLICY IF EXISTS "Org members can update invoices" ON invoices;
+DROP POLICY IF EXISTS "Admins can delete invoices" ON invoices;
+DROP POLICY IF EXISTS "Org members can view invoice items" ON invoice_items;
+DROP POLICY IF EXISTS "Org members can manage invoice items" ON invoice_items;
+DROP POLICY IF EXISTS "Org members can view payments" ON payments;
+DROP POLICY IF EXISTS "Org members can create payments" ON payments;
+DROP POLICY IF EXISTS "Org members can update payments" ON payments;
+DROP POLICY IF EXISTS "Admins can delete payments" ON payments;
+DROP POLICY IF EXISTS "Org members can view reminder rules" ON reminder_rules;
+DROP POLICY IF EXISTS "Org members can manage reminder rules" ON reminder_rules;
+DROP POLICY IF EXISTS "Org members can view reminder jobs" ON reminder_jobs;
+DROP POLICY IF EXISTS "System can manage reminder jobs" ON reminder_jobs;
+DROP POLICY IF EXISTS "Org members can view AI messages" ON ai_messages;
+DROP POLICY IF EXISTS "Org members can manage AI messages" ON ai_messages;
+DROP POLICY IF EXISTS "Org members can view activity logs" ON activity_logs;
+DROP POLICY IF EXISTS "System can insert activity logs" ON activity_logs;
+DROP POLICY IF EXISTS "Users can view their notification prefs" ON notification_preferences;
+DROP POLICY IF EXISTS "Users can manage their notification prefs" ON notification_preferences;
+DROP POLICY IF EXISTS "Org members can view subscription usage" ON subscription_usage;
+DROP POLICY IF EXISTS "System can manage subscription usage" ON subscription_usage;
+DROP POLICY IF EXISTS "Org members can view email logs" ON email_logs;
+DROP POLICY IF EXISTS "System can manage email logs" ON email_logs;
 
 -- Organizations: users can only see their own organization
 CREATE POLICY "Users can view their organization" ON organizations

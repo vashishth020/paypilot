@@ -2,20 +2,71 @@
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
--- Custom types
-CREATE TYPE user_role AS ENUM ('owner', 'admin', 'member', 'viewer');
-CREATE TYPE invoice_status AS ENUM ('DRAFT', 'SENT', 'PENDING', 'OVERDUE', 'PARTIALLY_PAID', 'PAID', 'CANCELLED');
-CREATE TYPE payment_method AS ENUM ('STRIPE', 'BANK_TRANSFER', 'CHECK', 'CASH', 'OTHER');
-CREATE TYPE payment_status AS ENUM ('PENDING', 'COMPLETED', 'FAILED', 'REFUNDED');
-CREATE TYPE reminder_trigger AS ENUM ('BEFORE_DUE', 'ON_DUE', 'AFTER_DUE');
-CREATE TYPE reminder_tone AS ENUM ('FRIENDLY', 'PROFESSIONAL', 'FIRM', 'FINAL_NOTICE');
-CREATE TYPE reminder_status AS ENUM ('PENDING', 'SENT', 'FAILED', 'CANCELLED');
-CREATE TYPE ai_message_type AS ENUM ('REMINDER', 'REPLY');
-CREATE TYPE ai_message_status AS ENUM ('GENERATED', 'EDITED', 'APPROVED', 'SENT');
-CREATE TYPE subscription_plan AS ENUM ('STARTER', 'PROFESSIONAL', 'ENTERPRISE');
-CREATE TYPE subscription_status AS ENUM ('ACTIVE', 'PAST_DUE', 'CANCELED', 'TRIALING', 'INCOMPLETE');
-CREATE TYPE business_type AS ENUM ('FREELANCER', 'AGENCY', 'SMALL_BUSINESS', 'ENTERPRISE');
-CREATE TYPE email_status AS ENUM ('QUEUED', 'SENT', 'DELIVERED', 'OPENED', 'CLICKED', 'BOUNCED', 'COMPLAINED', 'UNSUBSCRIBED', 'FAILED');
+-- Custom types (idempotent - safe to run multiple times)
+DO $$ BEGIN
+    CREATE TYPE user_role AS ENUM ('owner', 'admin', 'member', 'viewer');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$ BEGIN
+    CREATE TYPE invoice_status AS ENUM ('DRAFT', 'SENT', 'PENDING', 'OVERDUE', 'PARTIALLY_PAID', 'PAID', 'CANCELLED');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$ BEGIN
+    CREATE TYPE payment_method AS ENUM ('STRIPE', 'BANK_TRANSFER', 'CHECK', 'CASH', 'OTHER');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$ BEGIN
+    CREATE TYPE payment_status AS ENUM ('PENDING', 'COMPLETED', 'FAILED', 'REFUNDED');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$ BEGIN
+    CREATE TYPE reminder_trigger AS ENUM ('BEFORE_DUE', 'ON_DUE', 'AFTER_DUE');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$ BEGIN
+    CREATE TYPE reminder_tone AS ENUM ('FRIENDLY', 'PROFESSIONAL', 'FIRM', 'FINAL_NOTICE');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$ BEGIN
+    CREATE TYPE reminder_status AS ENUM ('PENDING', 'SENT', 'FAILED', 'CANCELLED');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$ BEGIN
+    CREATE TYPE ai_message_type AS ENUM ('REMINDER', 'REPLY');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$ BEGIN
+    CREATE TYPE ai_message_status AS ENUM ('GENERATED', 'EDITED', 'APPROVED', 'SENT');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$ BEGIN
+    CREATE TYPE subscription_plan AS ENUM ('STARTER', 'PROFESSIONAL', 'ENTERPRISE');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$ BEGIN
+    CREATE TYPE subscription_status AS ENUM ('ACTIVE', 'PAST_DUE', 'CANCELED', 'TRIALING', 'INCOMPLETE');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$ BEGIN
+    CREATE TYPE business_type AS ENUM ('FREELANCER', 'AGENCY', 'SMALL_BUSINESS', 'ENTERPRISE');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$ BEGIN
+    CREATE TYPE email_status AS ENUM ('QUEUED', 'SENT', 'DELIVERED', 'OPENED', 'CLICKED', 'BOUNCED', 'COMPLAINED', 'UNSUBSCRIBED', 'FAILED');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- Organizations table (synced with Clerk)
 CREATE TABLE organizations (

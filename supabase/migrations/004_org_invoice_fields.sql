@@ -29,6 +29,9 @@ CREATE INDEX IF NOT EXISTS idx_email_logs_created ON email_logs(created_at);
 -- RLS for email_logs
 ALTER TABLE email_logs ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Org members can view email logs" ON email_logs;
+DROP POLICY IF EXISTS "System can manage email logs" ON email_logs;
+
 CREATE POLICY "Org members can view email logs" ON email_logs
     FOR SELECT USING (organization_id = current_org_id());
 
