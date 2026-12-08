@@ -12,7 +12,7 @@ ALTER TABLE ai_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE activity_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notification_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE subscription_usage ENABLE ROW LEVEL SECURITY;
-ALTER TABLE email_logs ENABLE ROW LEVEL SECURITY;
+-- email_logs is created in migration 004, RLS applied there
 
 -- Helper function to get current user's organization from JWT
 CREATE OR REPLACE FUNCTION current_org_id()
@@ -57,8 +57,7 @@ DROP POLICY IF EXISTS "Users can view their notification prefs" ON notification_
 DROP POLICY IF EXISTS "Users can manage their notification prefs" ON notification_preferences;
 DROP POLICY IF EXISTS "Org members can view subscription usage" ON subscription_usage;
 DROP POLICY IF EXISTS "System can manage subscription usage" ON subscription_usage;
-DROP POLICY IF EXISTS "Org members can view email logs" ON email_logs;
-DROP POLICY IF EXISTS "System can manage email logs" ON email_logs;
+-- email_logs policies dropped in migration 004 where table exists
 
 -- Organizations: users can only see their own organization
 CREATE POLICY "Users can view their organization" ON organizations
