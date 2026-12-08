@@ -69,7 +69,7 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
 -- Organizations table (synced with Clerk)
-CREATE TABLE organizations (
+CREATE TABLE IF NOT EXISTS organizations (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     clerk_org_id TEXT UNIQUE NOT NULL,
     name TEXT NOT NULL,
@@ -94,7 +94,7 @@ CREATE TABLE organizations (
 );
 
 -- Users table (synced with Clerk)
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     clerk_user_id TEXT UNIQUE NOT NULL,
     email TEXT NOT NULL,
@@ -109,7 +109,7 @@ CREATE TABLE users (
 );
 
 -- Organization memberships
-CREATE TABLE memberships (
+CREATE TABLE IF NOT EXISTS memberships (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
     user_id UUID REFERENCES users(id) ON DELETE CASCADE,
@@ -120,7 +120,7 @@ CREATE TABLE memberships (
 );
 
 -- Clients
-CREATE TABLE clients (
+CREATE TABLE IF NOT EXISTS clients (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
@@ -139,7 +139,7 @@ CREATE TABLE clients (
 );
 
 -- Invoices
-CREATE TABLE invoices (
+CREATE TABLE IF NOT EXISTS invoices (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
     client_id UUID REFERENCES clients(id) ON DELETE CASCADE,
@@ -161,7 +161,7 @@ CREATE TABLE invoices (
 );
 
 -- Invoice line items
-CREATE TABLE invoice_items (
+CREATE TABLE IF NOT EXISTS invoice_items (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     invoice_id UUID REFERENCES invoices(id) ON DELETE CASCADE,
     description TEXT NOT NULL,
@@ -173,7 +173,7 @@ CREATE TABLE invoice_items (
 );
 
 -- Payments
-CREATE TABLE payments (
+CREATE TABLE IF NOT EXISTS payments (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
     invoice_id UUID REFERENCES invoices(id) ON DELETE CASCADE,
@@ -191,7 +191,7 @@ CREATE TABLE payments (
 );
 
 -- Reminder rules
-CREATE TABLE reminder_rules (
+CREATE TABLE IF NOT EXISTS reminder_rules (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
@@ -208,7 +208,7 @@ CREATE TABLE reminder_rules (
 );
 
 -- Reminder jobs (scheduled executions)
-CREATE TABLE reminder_jobs (
+CREATE TABLE IF NOT EXISTS reminder_jobs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
     rule_id UUID REFERENCES reminder_rules(id) ON DELETE CASCADE,
@@ -224,7 +224,7 @@ CREATE TABLE reminder_jobs (
 );
 
 -- AI messages
-CREATE TABLE ai_messages (
+CREATE TABLE IF NOT EXISTS ai_messages (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
     type ai_message_type NOT NULL,
@@ -242,7 +242,7 @@ CREATE TABLE ai_messages (
 );
 
 -- Activity logs
-CREATE TABLE activity_logs (
+CREATE TABLE IF NOT EXISTS activity_logs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
     user_id UUID REFERENCES users(id) ON DELETE SET NULL,
@@ -254,7 +254,7 @@ CREATE TABLE activity_logs (
 );
 
 -- Notification preferences
-CREATE TABLE notification_preferences (
+CREATE TABLE IF NOT EXISTS notification_preferences (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID REFERENCES users(id) ON DELETE CASCADE,
     organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
@@ -270,7 +270,7 @@ CREATE TABLE notification_preferences (
 );
 
 -- Subscription usage tracking
-CREATE TABLE subscription_usage (
+CREATE TABLE IF NOT EXISTS subscription_usage (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
     period_start DATE NOT NULL,
@@ -283,20 +283,20 @@ CREATE TABLE subscription_usage (
     UNIQUE(organization_id, period_start)
 );
 
--- Indexes
-CREATE INDEX idx_clients_org ON clients(organization_id);
-CREATE INDEX idx_clients_email ON clients(email);
-CREATE INDEX idx_invoices_org ON invoices(organization_id);
-CREATE INDEX idx_invoices_client ON invoices(client_id);
-CREATE INDEX idx_invoices_status ON invoices(status);
-CREATE INDEX idx_invoices_due_date ON invoices(due_date);
-CREATE INDEX idx_payments_org ON payments(organization_id);
-CREATE INDEX idx_payments_invoice ON payments(invoice_id);
-CREATE INDEX idx_reminder_jobs_scheduled ON reminder_jobs(scheduled_for) WHERE status = 'PENDING';
-CREATE INDEX idx_reminder_jobs_org ON reminder_jobs(organization_id);
-CREATE INDEX idx_ai_messages_org ON ai_messages(organization_id);
-CREATE INDEX idx_activity_logs_org ON activity_logs(organization_id);
-CREATE INDEX idx_subscription_usage_org ON subscription_usage(organization_id);
+-- Indexes (idempotent)
+CREATE INDEX IF NOT EXISTS idx_clients_org ON clients(organization_id);
+CREATE INDEX IF NOT EXISTS idx_clients_email ON clients(email);
+CREATE INDEX IF NOT EXISTS idx_invoices_org ON invoices(organization_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_client ON invoices(client_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_status ON invoices(status);
+CREATE INDEX IF NOT EXISTS idx_invoices_due_date ON invoices(due_date);
+CREATE INDEX IF NOT EXISTS idx_payments_org ON payments(organization_id);
+CREATE INDEX IF NOT EXISTS idx_payments_invoice ON payments(invoice_id);
+CREATE INDEX IF NOT EXISTS idx_reminder_jobs_scheduled ON reminder_jobs(scheduled_for) WHERE status = 'PENDING';
+CREATE INDEX IF NOT EXISTS idx_reminder_jobs_org ON reminder_jobs(organization_id);
+CREATE INDEX IF NOT EXISTS idx_ai_messages_org ON ai_messages(organization_id);
+CREATE INDEX IF NOT EXISTS idx_activity_logs_org ON activity_logs(organization_id);
+CREATE INDEX IF NOT EXISTS idx_subscription_usage_org ON subscription_usage(organization_id);
 
 -- Updated at trigger
 CREATE OR REPLACE FUNCTION update_updated_at_column()
@@ -306,6 +306,16 @@ BEGIN
     RETURN NEW;
 END;
 $$ language 'plpgsql';
+
+DROP TRIGGER IF EXISTS update_organizations_updated_at ON organizations;
+DROP TRIGGER IF EXISTS update_users_updated_at ON users;
+DROP TRIGGER IF EXISTS update_memberships_updated_at ON memberships;
+DROP TRIGGER IF EXISTS update_clients_updated_at ON clients;
+DROP TRIGGER IF EXISTS update_invoices_updated_at ON invoices;
+DROP TRIGGER IF EXISTS update_payments_updated_at ON payments;
+DROP TRIGGER IF EXISTS update_reminder_rules_updated_at ON reminder_rules;
+DROP TRIGGER IF EXISTS update_reminder_jobs_updated_at ON reminder_jobs;
+DROP TRIGGER IF EXISTS update_notification_preferences_updated_at ON notification_preferences;
 
 CREATE TRIGGER update_organizations_updated_at BEFORE UPDATE ON organizations FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 CREATE TRIGGER update_users_updated_at BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
